@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Quadra — Esporte ao seu redor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+:root{
+  --bg:        #08111E;
+  --surface:   #0D1C2E;
+  --surface2:  #112030;
+  --border:    #1A2D42;
+  --border2:   #1F3550;
+  --verde-vib: #2ECC71;
+  --verde-dim: rgba(46,204,113,0.12);
+  --laranja:   #F4622A;
+  --laranja-dim:rgba(244,98,42,0.12);
+  --areia:     #E8D5A3;
+  --azul:      #38BDF8;
+  --azul-dim:  rgba(56,189,248,0.1);
+  --amarelo:   #F5A623;
+  --text:      #E2EBF6;
+  --text-dim:  #7A93AE;
+  --text-muted:#445566;
+  --r:         10px;
+  --r-lg:      16px;
+  --r-xl:      20px;
+}
+
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;}
+
+/* ══ FULLSCREEN MAP ══ */
+#map{
+  position:fixed;inset:0;
+  z-index:1;
+}
+.leaflet-container{background:#0D1C2E !important;}
+.leaflet-tile-pane{filter:brightness(.72) saturate(.55) hue-rotate(180deg) invert(1) contrast(.82);}
+.leaflet-control-zoom{
+  border:1px solid var(--border) !important;
+  border-radius:var(--r) !important;overflow:hidden;
+  margin-right:14px !important;margin-bottom:60px !important;
+}
+.leaflet-control-zoom a{
+  background:rgba(13,28,46,.95) !important;color:var(--text) !important;
+  border-color:var(--border) !important;font-size:16px !important;
+  line-height:28px !important;width:28px !important;height:28px !important;
+}
+.leaflet-control-zoom a:hover{background:var(--surface2) !important;}
+.leaflet-control-attribution{display:none !important;}
+.leaflet-popup-content-wrapper{
+  background:var(--surface) !important;border:1px solid var(--border) !important;
+  border-radius:var(--r) !important;color:var(--text) !important;
+  box-shadow:0 8px 32px rgba(0,0,0,.6) !important;
+}
+.leaflet-popup-tip{background:var(--surface) !important;}
+.leaflet-popup-content{margin:10px 12px !important;font-size:12px !important;}
+
+/* ══ HEADER ══ */
+header{
+  position:fixed;top:0;left:0;right:0;height:52px;
+  background:rgba(8,17,30,0.92);
+  border-bottom:1px solid rgba(26,45,66,.8);
+  backdrop-filter:blur(16px);
+  display:flex;align-items:center;gap:10px;padding:0 14px;
+  z-index:500;
+}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;color:var(--areia);letter-spacing:-.5px;}
+.logo em{color:var(--laranja);font-style:normal;}
+.live-pill{
+  display:flex;align-items:center;gap:5px;
+  background:var(--verde-dim);border:1px solid rgba(46,204,113,.25);
+  border-radius:999px;padding:3px 9px;font-size:10px;font-weight:500;color:var(--verde-vib);
+}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--verde-vib);animation:lpulse 1.8s infinite;}
+@keyframes lpulse{0%,100%{box-shadow:0 0 0 3px rgba(46,204,113,.25);}50%{box-shadow:0 0 0 7px rgba(46,204,113,.04);}}
+
+.h-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+.h-btn{
+  width:32px;height:32px;border-radius:50%;cursor:pointer;border:none;
+  background:rgba(13,28,46,.8);border:1px solid var(--border);
+  color:var(--text);font-size:14px;display:flex;align-items:center;justify-content:center;
+  transition:background .15s;
+}
+.h-btn:hover{background:var(--surface2);}
+.avatar{
+  width:32px;height:32px;border-radius:50%;
+  background:#1A3C2B;border:2px solid rgba(232,213,163,.4);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Syne',sans-serif;font-weight:700;font-size:11px;color:var(--areia);cursor:pointer;
+}
+
+/* ══ FLOATING SEARCH BAR ══ */
+.search-float{
+  position:fixed;top:64px;left:50%;transform:translateX(-50%);
+  width:min(420px,calc(100% - 28px));
+  z-index:400;
+}
+.search-inner{
+  background:rgba(13,28,46,.96);border:1px solid var(--border);
+  border-radius:999px;backdrop-filter:blur(16px);
+  display:flex;align-items:center;gap:8px;
+  padding:8px 8px 8px 16px;
+  box-shadow:0 4px 24px rgba(0,0,0,.4);
+}
+.search-inner input{
+  flex:1;background:transparent;border:none;outline:none;
+  font-size:13px;color:var(--text);font-family:'Inter',sans-serif;
+}
+.search-inner input::placeholder{color:var(--text-muted);}
+.btn-search{
+  background:linear-gradient(135deg,var(--azul),var(--verde-vib));
+  border:none;border-radius:999px;padding:6px 14px;
+  font-size:11px;font-weight:700;font-family:'Syne',sans-serif;
+  color:#081118;cursor:pointer;white-space:nowrap;transition:filter .15s;
+}
+.btn-search:hover{filter:brightness(1.08);}
+
+/* ══ FILTER CHIPS ROW ══ */
+.chips-float{
+  position:fixed;top:114px;left:50%;transform:translateX(-50%);
+  display:flex;gap:6px;z-index:400;
+  max-width:calc(100% - 28px);overflow-x:auto;
+  scrollbar-width:none;padding:0 2px;
+}
+.chips-float::-webkit-scrollbar{display:none;}
+.fchip{
+  flex-shrink:0;
+  background:rgba(13,28,46,.94);border:1px solid var(--border);
+  border-radius:999px;padding:5px 12px;
+  font-size:11px;font-weight:500;color:var(--text-dim);
+  cursor:pointer;backdrop-filter:blur(12px);
+  transition:all .15s;white-space:nowrap;
+}
+.fchip:hover{border-color:var(--azul);color:var(--text);}
+.fchip.active{background:var(--azul-dim);border-color:var(--azul);color:var(--azul);}
+
+/* ══ MAP MARKERS ══ */
+.mk-wrap{display:flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 3px 10px rgba(0,0,0,.7));}
+.mk-pin{
+  border-radius:9px;padding:5px 9px;
+  display:flex;align-items:center;gap:5px;
+  font-family:'Syne',sans-serif;font-weight:700;font-size:11px;
+  white-space:nowrap;border:2px solid transparent;
+  transition:transform .15s;
+}
+.mk-pin:hover{transform:scale(1.08);}
+.mk-arr{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;margin-top:-1px;}
+.mk-dot{width:7px;height:7px;border-radius:50%;}
+
+.mk-livre .mk-pin{background:#071A0F;border-color:#2ECC71;color:#86efac;}
+.mk-livre .mk-arr{border-top:6px solid #2ECC71;}
+.mk-livre .mk-dot{background:#2ECC71;animation:lpulse 1.8s infinite;}
+.mk-uso .mk-pin{background:#1E0E05;border-color:#F4622A;color:#fca87e;}
+.mk-uso .mk-arr{border-top:6px solid #F4622A;}
+.mk-uso .mk-dot{background:#F4622A;animation:lpulse 1.2s infinite;}
+.mk-reservado .mk-pin{background:#1E1805;border-color:#F5A623;color:#fde68a;}
+.mk-reservado .mk-arr{border-top:6px solid #F5A623;}
+.mk-reservado .mk-dot{background:#F5A623;}
+.mk-treino .mk-pin{background:#051422;border-color:#38BDF8;color:#7dd3fc;}
+.mk-treino .mk-arr{border-top:6px solid #38BDF8;}
+.mk-treino .mk-dot{background:#38BDF8;}
+
+/* user dot */
+.user-mk{width:14px;height:14px;border-radius:50%;background:var(--azul);border:3px solid white;box-shadow:0 0 0 6px rgba(56,189,248,.2);animation:upulse 2.5s infinite;}
+@keyframes upulse{0%,100%{box-shadow:0 0 0 6px rgba(56,189,248,.18);}50%{box-shadow:0 0 0 14px rgba(56,189,248,.04);}}
+
+/* ══ MAP CONTROLS (right) ══ */
+.map-ctrl{
+  position:fixed;right:14px;bottom:90px;
+  z-index:400;display:flex;flex-direction:column;gap:6px;
+}
+.ctrl-btn{
+  width:36px;height:36px;border-radius:50%;cursor:pointer;border:none;
+  background:rgba(13,28,46,.95);border:1px solid var(--border);
+  color:var(--text);font-size:16px;display:flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(10px);transition:background .15s;
+  box-shadow:0 2px 10px rgba(0,0,0,.4);
+}
+.ctrl-btn:hover{background:var(--surface2);}
+.ctrl-btn.active{background:var(--azul-dim);border-color:var(--azul);color:var(--azul);}
+
+/* legend bottom-left */
+.legend{
+  position:fixed;left:14px;bottom:90px;z-index:400;
+  background:rgba(13,28,46,.92);border:1px solid var(--border);
+  border-radius:var(--r);padding:8px 12px;backdrop-filter:blur(12px);
+}
+.leg-row{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text-dim);margin-bottom:3px;}
+.leg-row:last-child{margin-bottom:0;}
+.leg-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+
+/* ══ BOTTOM NAV ══ */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;height:64px;
+  background:rgba(8,17,30,.96);border-top:1px solid var(--border);
+  backdrop-filter:blur(16px);
+  display:flex;align-items:center;justify-content:space-around;
+  z-index:500;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
+  cursor:pointer;border:none;background:transparent;
+  padding:8px 0;transition:all .15s;
+}
+.nav-ico{font-size:19px;opacity:.35;transition:opacity .15s;}
+.nav-lbl{font-size:9px;font-weight:600;font-family:'Syne',sans-serif;color:var(--text-dim);opacity:.35;transition:opacity .15s;}
+.nav-item.active .nav-ico,.nav-item.active .nav-lbl{opacity:1;color:var(--laranja);}
+
+/* ══ SLIDE PANEL ══ */
+.panel-overlay{
+  position:fixed;inset:0;z-index:600;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.panel-overlay.open{opacity:1;pointer-events:all;}
+
+.slide-panel{
+  position:fixed;top:0;bottom:0;right:0;
+  width:min(380px,100%);
+  background:var(--bg);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);
+  z-index:700;overflow:hidden;
+}
+.panel-overlay.open .slide-panel{transform:translateX(0);}
+
+.panel-head{
+  padding:16px 16px 0;display:flex;align-items:center;gap:10px;flex-shrink:0;
+}
+.panel-title{font-family:'Syne',sans-serif;font-weight:800;font-size:18px;color:var(--text);}
+.panel-close{
+  margin-left:auto;width:30px;height:30px;border-radius:50%;
+  background:transparent;border:1px solid var(--border);
+  color:var(--text-muted);font-size:16px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:background .15s;
+}
+.panel-close:hover{background:var(--surface2);}
+
+/* panel tabs */
+.panel-tabs{
+  display:flex;gap:0;margin:12px 16px 0;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:999px;padding:3px;flex-shrink:0;
+}
+.ptab{
+  flex:1;border:none;background:transparent;
+  font-family:'Syne',sans-serif;font-size:11px;font-weight:700;
+  color:var(--text-muted);padding:6px 4px;border-radius:999px;
+  cursor:pointer;transition:all .15s;text-align:center;
+}
+.ptab.active{background:var(--laranja);color:white;}
+
+.panel-body{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+
+/* tab panes */
+.pane{display:none;flex-direction:column;flex:1;overflow:hidden;padding:12px 16px;}
+.pane.active{display:flex;}
+
+/* ── pane EXPLORAR ── */
+.pane-search{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:999px;display:flex;align-items:center;gap:8px;
+  padding:7px 12px;margin-bottom:10px;flex-shrink:0;
+}
+.pane-search input{
+  flex:1;background:transparent;border:none;outline:none;
+  font-size:13px;color:var(--text);font-family:'Inter',sans-serif;
+}
+.pane-search input::placeholder{color:var(--text-muted);}
+
+.filter-section{flex-shrink:0;margin-bottom:10px;}
+.filter-lbl{font-size:10px;font-weight:600;font-family:'Syne',sans-serif;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;}
+.sel-row{display:flex;gap:6px;}
+.sel{
+  flex:1;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:7px 10px;
+  font-size:12px;color:var(--text);font-family:'Inter',sans-serif;cursor:pointer;outline:none;
+}
+.sel option{background:var(--surface);}
+.radius-row{display:flex;gap:6px;margin-top:6px;}
+.chip-r{
+  flex:1;padding:6px 0;border-radius:999px;text-align:center;
+  border:1px solid var(--border);background:transparent;
+  color:var(--text-dim);font-size:11px;font-weight:500;cursor:pointer;transition:all .15s;
+}
+.chip-r.active{border-color:var(--azul);color:var(--azul);background:var(--azul-dim);}
+
+.list-hdr{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:11px;color:var(--text-muted);margin-bottom:8px;flex-shrink:0;
+}
+.list-hdr strong{color:var(--text);}
+
+.list-scroll{
+  flex:1;overflow-y:auto;margin:0 -4px;padding:0 4px;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;
+}
+.list-scroll::-webkit-scrollbar{width:4px;}
+.list-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+.field-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:10px;margin-bottom:8px;
+  display:flex;gap:10px;cursor:pointer;
+  transition:border-color .15s,transform .1s;
+}
+.field-card:hover,.field-card.sel{border-color:var(--laranja);transform:translateX(2px);}
+.f-thumb{
+  width:64px;height:64px;border-radius:8px;
+  background-size:cover;background-position:center;flex-shrink:0;position:relative;overflow:hidden;
+}
+.f-badge{
+  position:absolute;bottom:4px;left:4px;
+  font-size:9px;font-weight:700;font-family:'Syne',sans-serif;
+  padding:2px 5px;border-radius:5px;
+}
+.f-info{flex:1;min-width:0;}
+.f-name{font-family:'Syne',sans-serif;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.f-addr{font-size:11px;color:var(--text-muted);margin-top:2px;}
+.f-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;}
+.tag{font-size:10px;padding:2px 7px;border-radius:999px;border:1px solid var(--border2);color:var(--text-dim);}
+.tag-livre{border-color:rgba(46,204,113,.4);color:#86efac;background:var(--verde-dim);}
+.tag-uso{border-color:rgba(244,98,42,.4);color:#fca87e;background:var(--laranja-dim);}
+.tag-reservado{border-color:rgba(245,166,35,.35);color:#fde68a;background:rgba(245,166,35,.1);}
+.tag-treino{border-color:rgba(56,189,248,.35);color:var(--azul);background:var(--azul-dim);}
+.f-dist{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;color:var(--text-muted);flex-shrink:0;align-self:flex-start;}
+
+/* ── pane TREINOS ── */
+.training-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:12px;margin-bottom:8px;
+  display:flex;align-items:center;gap:10px;cursor:pointer;
+  transition:border-color .15s;
+}
+.training-card:hover{border-color:var(--azul);}
+.t-ico{
+  width:42px;height:42px;border-radius:var(--r);
+  background:#0A2A1A;display:flex;align-items:center;justify-content:center;
+  font-size:20px;flex-shrink:0;
+}
+.t-info{flex:1;}
+.t-name{font-family:'Syne',sans-serif;font-weight:700;font-size:13px;}
+.t-meta{font-size:11px;color:var(--text-muted);margin-top:3px;}
+.t-vagas{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;flex-shrink:0;}
+.vok{color:var(--verde-vib);}
+.vlow{color:var(--amarelo);}
+.vfull{color:var(--laranja);}
+
+/* ── pane SIMULAR ── */
+.sim-header{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:14px;margin-bottom:14px;flex-shrink:0;
+}
+.sim-title{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;margin-bottom:4px;}
+.sim-sub{font-size:12px;color:var(--text-muted);line-height:1.5;}
+.sim-btn{
+  width:100%;margin-top:12px;padding:11px;border:none;border-radius:var(--r);
+  font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;
+  background:var(--laranja);color:white;transition:filter .15s;
+}
+.sim-btn:hover{filter:brightness(1.1);}
+.sim-btn.running{background:#1A3C2B;color:var(--verde-vib);border:1px solid rgba(46,204,113,.3);}
+
+.sim-log{
+  flex:1;overflow-y:auto;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;
+}
+.sim-log::-webkit-scrollbar{width:4px;}
+.sim-log-item{
+  padding:8px 12px;border-radius:var(--r);margin-bottom:6px;
+  background:var(--surface);border:1px solid var(--border);
+  font-size:12px;display:flex;align-items:center;gap:8px;
+}
+.sim-log-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.sim-ts{font-size:10px;color:var(--text-muted);margin-left:auto;flex-shrink:0;}
+
+/* ── pane PERFIL ── */
+.perfil-header{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:16px;margin-bottom:12px;
+  display:flex;align-items:center;gap:12px;flex-shrink:0;
+}
+.perfil-av{
+  width:52px;height:52px;border-radius:50%;
+  background:#1A3C2B;border:2px solid rgba(232,213,163,.4);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Syne',sans-serif;font-weight:800;font-size:18px;color:var(--areia);
+}
+.perfil-name{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;}
+.perfil-sub{font-size:12px;color:var(--text-muted);margin-top:3px;}
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;flex-shrink:0;}
+.stat-cell{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:10px;text-align:center;
+}
+.stat-num{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;color:var(--laranja);}
+.stat-lbl{font-size:10px;color:var(--text-muted);margin-top:2px;}
+.menu-item{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:12px 14px;margin-bottom:8px;
+  display:flex;align-items:center;gap:10px;cursor:pointer;transition:border-color .15s;
+  font-size:13px;
+}
+.menu-item:hover{border-color:var(--azul);}
+.menu-ico{font-size:18px;width:28px;text-align:center;}
+.menu-arr{margin-left:auto;color:var(--text-muted);font-size:12px;}
+
+/* ══ DETAIL PANEL ══ */
+.detail-overlay{
+  position:fixed;inset:0;z-index:800;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(4px);
+  display:flex;align-items:flex-end;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .25s;
+}
+.detail-overlay.open{opacity:1;pointer-events:all;}
+
+.detail-sheet{
+  background:var(--bg);border:1px solid var(--border);
+  border-radius:var(--r-xl) var(--r-xl) 0 0;
+  width:100%;max-width:520px;
+  max-height:88dvh;display:flex;flex-direction:column;
+  transform:translateY(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);
+  overflow:hidden;
+}
+.detail-overlay.open .detail-sheet{transform:translateY(0);}
+
+.ds-handle{width:36px;height:3px;background:var(--border2);border-radius:2px;margin:10px auto 0;flex-shrink:0;}
+
+.ds-header{padding:10px 14px 0;display:flex;gap:10px;align-items:flex-start;flex-shrink:0;}
+.ds-titles{flex:1;min-width:0;}
+.ds-name{font-family:'Syne',sans-serif;font-weight:800;font-size:17px;line-height:1.2;}
+.ds-addr{font-size:11px;color:var(--text-muted);margin-top:3px;}
+.ds-close{
+  width:28px;height:28px;border-radius:50%;border:1px solid var(--border);
+  background:transparent;color:var(--text-muted);font-size:14px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s;
+}
+.ds-close:hover{background:var(--surface2);}
+
+.ds-photo{height:180px;position:relative;overflow:hidden;flex-shrink:0;margin-top:10px;}
+.ds-photo img{width:100%;height:100%;object-fit:cover;display:block;}
+.ds-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(8,17,30,.75) 0%,transparent 55%);}
+.ds-live{
+  position:absolute;top:10px;left:10px;
+  display:flex;align-items:center;gap:5px;
+  background:rgba(244,98,42,.9);backdrop-filter:blur(6px);
+  border-radius:999px;padding:4px 10px;
+  font-family:'Syne',sans-serif;font-size:10px;font-weight:700;color:white;
+}
+.ds-chips{position:absolute;bottom:10px;left:10px;display:flex;gap:5px;}
+.ds-chip{
+  font-size:10px;padding:3px 8px;border-radius:999px;
+  background:rgba(13,28,46,.85);border:1px solid rgba(255,255,255,.15);
+  color:var(--text);backdrop-filter:blur(6px);
+}
+.photo-dots{position:absolute;bottom:10px;right:10px;display:flex;gap:4px;}
+.pdot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.4);cursor:pointer;transition:all .2s;}
+.pdot.active{background:white;width:14px;border-radius:3px;}
+
+.ds-body{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.info-cell{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:9px 11px;}
+.info-lbl{font-size:10px;color:var(--text-muted);margin-bottom:3px;}
+.info-val{font-family:'Syne',sans-serif;font-weight:700;font-size:12px;}
+
+.sec{font-family:'Syne',sans-serif;font-weight:700;font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.7px;margin-bottom:7px;}
+
+.schedule-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}
+.slot{
+  border-radius:8px;padding:7px 4px;text-align:center;
+  border:1px solid var(--border);cursor:pointer;transition:all .15s;
+}
+.slot-t{font-family:'Syne',sans-serif;font-weight:700;font-size:11px;}
+.slot-l{font-size:9px;margin-top:2px;color:var(--text-muted);}
+.slot.livre{background:var(--verde-dim);border-color:rgba(46,204,113,.3);color:#86efac;}
+.slot.livre:hover,.slot.livre.sel{background:rgba(46,204,113,.25);border-color:var(--verde-vib);}
+.slot.uso{background:var(--laranja-dim);border-color:rgba(244,98,42,.3);color:#fca87e;cursor:not-allowed;}
+.slot.reservado{background:rgba(245,166,35,.1);border-color:rgba(245,166,35,.3);color:#fde68a;cursor:not-allowed;}
+.slot.livre.sel .slot-l{color:var(--verde-vib);}
+
+.tr-item{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:10px;margin-bottom:6px;
+  display:flex;align-items:center;gap:10px;cursor:pointer;transition:border-color .15s;
+}
+.tr-item:hover{border-color:var(--azul);}
+.tr-ico{width:38px;height:38px;border-radius:8px;background:#0A2A1A;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.tr-name{font-family:'Syne',sans-serif;font-weight:700;font-size:12px;}
+.tr-meta{font-size:11px;color:var(--text-muted);margin-top:2px;}
+.tr-v{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;flex-shrink:0;}
+
+.mod-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+.mod-btn{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:8px 4px;text-align:center;cursor:pointer;
+  transition:all .15s;font-size:11px;font-weight:600;font-family:'Syne',sans-serif;color:var(--text-dim);
+}
+.mod-btn:hover,.mod-btn.on{background:var(--verde-dim);border-color:rgba(46,204,113,.4);color:#86efac;}
+.mod-ico{font-size:18px;display:block;margin-bottom:3px;}
+
+.amen-row{display:flex;flex-wrap:wrap;gap:6px;}
+.amen{font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:3px;}
+
+.review-box{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:11px 13px;
+  font-size:12px;color:var(--text-dim);line-height:1.6;
+}
+.review-author{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;color:var(--verde-vib);margin-top:6px;}
+
+.ds-cta{
+  padding:10px 14px 14px;display:flex;gap:8px;flex-shrink:0;
+  border-top:1px solid var(--border);
+}
+.btn-res{
+  flex:1;background:var(--laranja);color:white;border:none;
+  border-radius:var(--r);padding:12px;
+  font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;
+  transition:filter .15s;display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn-res:hover{filter:brightness(1.1);}
+.btn-res:disabled{opacity:.35;cursor:not-allowed;filter:none;}
+.btn-tr{
+  flex:1;background:transparent;color:var(--azul);
+  border:1px solid rgba(56,189,248,.35);border-radius:var(--r);padding:12px;
+  font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;
+  transition:background .15s;display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn-tr:hover{background:var(--azul-dim);}
+.btn-fav{
+  width:42px;border-radius:var(--r);background:transparent;
+  border:1px solid var(--border);color:var(--text-muted);font-size:18px;cursor:pointer;transition:all .15s;
+}
+.btn-fav:hover,.btn-fav.on{border-color:var(--laranja);color:var(--laranja);}
+
+/* ══ BOOKING MODAL ══ */
+.book-overlay{
+  position:fixed;inset:0;z-index:900;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(5px);
+  display:flex;align-items:flex-end;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .25s;
+}
+.book-overlay.open{opacity:1;pointer-events:all;}
+.book-sheet{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r-xl) var(--r-xl) 0 0;
+  width:100%;max-width:460px;padding:20px 18px 50px;
+  transform:translateY(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+}
+.book-overlay.open .book-sheet{transform:translateY(0);}
+.book-handle{width:36px;height:3px;background:var(--border2);border-radius:2px;margin:0 auto 16px;}
+.book-title{font-family:'Syne',sans-serif;font-weight:800;font-size:17px;margin-bottom:3px;}
+.book-sub{font-size:12px;color:var(--text-muted);margin-bottom:16px;}
+.book-summary{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--r);padding:13px;margin-bottom:14px;
+  display:flex;gap:10px;align-items:center;
+}
+.b-ico{font-size:28px;}
+.b-info strong{font-family:'Syne',sans-serif;font-weight:700;font-size:13px;display:block;margin-bottom:3px;}
+.b-info span{font-size:12px;color:var(--text-muted);}
+.b-players-lbl{font-family:'Syne',sans-serif;font-weight:700;font-size:12px;margin-bottom:9px;}
+.b-players{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+.cnt-btn{
+  width:36px;height:36px;border-radius:var(--r);
+  border:1px solid var(--border);background:var(--surface2);
+  color:var(--text);font-size:20px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:border-color .15s;
+}
+.cnt-btn:hover{border-color:var(--verde-vib);}
+.cnt-num{font-family:'Syne',sans-serif;font-weight:800;font-size:22px;width:38px;text-align:center;}
+.cnt-lbl{font-size:12px;color:var(--text-muted);}
+.b-price{
+  display:flex;justify-content:space-between;align-items:center;
+  background:#0A2A1A;border:1px solid rgba(46,204,113,.25);
+  border-radius:var(--r);padding:13px 15px;margin-bottom:13px;
+}
+.b-price-lbl{font-size:12px;color:rgba(255,255,255,.6);}
+.b-price-sub{font-size:10px;color:var(--verde-vib);margin-top:2px;opacity:.8;}
+.b-price-val{font-family:'Syne',sans-serif;font-weight:800;font-size:22px;color:white;}
+.btn-confirm{
+  width:100%;background:var(--laranja);color:white;border:none;
+  border-radius:var(--r);padding:13px;
+  font-family:'Syne',sans-serif;font-weight:800;font-size:14px;cursor:pointer;transition:filter .15s;
+}
+.btn-confirm:hover{filter:brightness(1.1);}
+
+/* ══ TOAST ══ */
+.toast{
+  position:fixed;top:62px;left:50%;
+  transform:translateX(-50%) translateY(-8px);
+  background:rgba(13,28,46,.97);border:1px solid var(--border);
+  border-radius:999px;padding:8px 16px;
+  font-size:12px;color:var(--text);
+  display:flex;align-items:center;gap:7px;
+  z-index:1000;opacity:0;pointer-events:none;
+  transition:all .25s;box-shadow:0 6px 20px rgba(0,0,0,.5);white-space:nowrap;
+  backdrop-filter:blur(12px);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.t-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+</style>
+</head>
+<body>
+
+<!-- MAP (fullscreen background) -->
+<div id="map"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Quadra<em>.</em></div>
+  <div class="live-pill"><div class="live-dot"></div>Tempo real</div>
+  <div class="h-right">
+    <button class="h-btn" id="btnNotif">🔔</button>
+    <div class="avatar" id="btnAvatar">MA</div>
+  </div>
+</header>
+
+<!-- FLOATING SEARCH -->
+<div class="search-float">
+  <div class="search-inner">
+    <span style="font-size:14px;color:var(--text-muted)">🔍</span>
+    <input id="searchFloat" type="text" placeholder="Buscar quadra, bairro, modalidade..."/>
+    <button class="btn-search" id="btnSearch">Buscar</button>
+  </div>
+</div>
+
+<!-- FILTER CHIPS -->
+<div class="chips-float" id="chipsFloat">
+  <button class="fchip active" data-f="all">🏅 Todos</button>
+  <button class="fchip" data-f="futebol">⚽ Futebol</button>
+  <button class="fchip" data-f="futsal">🥅 Futsal</button>
+  <button class="fchip" data-f="basquete">🏀 Basquete</button>
+  <button class="fchip" data-f="volei">🏐 Vôlei</button>
+  <button class="fchip" data-f="tenis">🎾 Tênis</button>
+  <button class="fchip" data-f="padel">🏓 Padel</button>
+  <button class="fchip" data-f="livre">✅ Livre agora</button>
+</div>
+
+<!-- MAP CONTROLS -->
+<div class="map-ctrl">
+  <button class="ctrl-btn active" id="btnLoc" title="Minha localização">◎</button>
+  <button class="ctrl-btn" onclick="showToast('🛰️ Modo satélite','#38BDF8')">🛰️</button>
+</div>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="leg-row"><div class="leg-dot" style="background:#2ECC71"></div>Livre</div>
+  <div class="leg-row"><div class="leg-dot" style="background:#F4622A;"></div>Em uso</div>
+  <div class="leg-row"><div class="leg-dot" style="background:#F5A623"></div>Reservado</div>
+  <div class="leg-row"><div class="leg-dot" style="background:#38BDF8"></div>Treino</div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-tab="map" onclick="navClick(this,'map')">
+    <span class="nav-ico">🗺️</span><span class="nav-lbl">Mapa</span>
+  </button>
+  <button class="nav-item" data-tab="explorar" onclick="navClick(this,'explorar')">
+    <span class="nav-ico">🔍</span><span class="nav-lbl">Explorar</span>
+  </button>
+  <button class="nav-item" data-tab="treinos" onclick="navClick(this,'treinos')">
+    <span class="nav-ico">🏋️</span><span class="nav-lbl">Treinos</span>
+  </button>
+  <button class="nav-item" data-tab="simular" onclick="navClick(this,'simular')">
+    <span class="nav-ico">⚡</span><span class="nav-lbl">Simular</span>
+  </button>
+  <button class="nav-item" data-tab="perfil" onclick="navClick(this,'perfil')">
+    <span class="nav-ico">👤</span><span class="nav-lbl">Perfil</span>
+  </button>
+</nav>
+
+<!-- SLIDE PANEL -->
+<div class="panel-overlay" id="panelOverlay" onclick="handlePanelBg(event)">
+  <div class="slide-panel" id="slidePanel">
+    <div class="panel-head">
+      <div class="panel-title" id="panelTitle">Explorar</div>
+      <button class="panel-close" onclick="closePanel()">✕</button>
+    </div>
+    <div class="panel-tabs" id="panelTabs" style="display:none">
+      <button class="ptab active" onclick="switchPTab(this,'explorar')">🔍 Quadras</button>
+      <button class="ptab" onclick="switchPTab(this,'treinos')">🏋️ Treinos</button>
+    </div>
+    <div class="panel-body">
+
+      <!-- PANE: EXPLORAR -->
+      <div class="pane active" id="pane-explorar">
+        <div class="pane-search">
+          <input id="sideSearch" type="text" placeholder="Buscar..."/>
+        </div>
+        <div class="filter-section">
+          <div class="filter-lbl">Filtros</div>
+          <div class="sel-row">
+            <select class="sel" id="selModal">
+              <option value="">Modalidade</option>
+              <option value="futebol">⚽ Futebol</option>
+              <option value="futsal">🥅 Futsal</option>
+              <option value="volei">🏐 Vôlei</option>
+              <option value="basquete">🏀 Basquete</option>
+              <option value="tenis">🎾 Tênis</option>
+              <option value="padel">🏓 Padel</option>
+              <option value="funcional">🤸 Funcional</option>
+            </select>
+            <select class="sel" id="selDisp">
+              <option value="">Status</option>
+              <option value="livre">✅ Livre</option>
+              <option value="uso">🔴 Em uso</option>
+              <option value="reservado">🟡 Reservado</option>
+            </select>
+          </div>
+          <div class="radius-row">
+            <button class="chip-r active" data-r="2">≤ 2 km</button>
+            <button class="chip-r" data-r="5">≤ 5 km</button>
+            <button class="chip-r" data-r="10">≤ 10 km</button>
+          </div>
+        </div>
+        <div class="list-hdr">
+          <span><strong id="countLbl">0</strong> quadras</span>
+          <span style="color:var(--text-muted)">por distância</span>
+        </div>
+        <div class="list-scroll" id="listScroll"></div>
+      </div>
+
+      <!-- PANE: TREINOS -->
+      <div class="pane" id="pane-treinos">
+        <div class="list-hdr" style="margin-bottom:10px">
+          <span><strong>Todos os treinos</strong></span>
+          <span style="color:var(--verde-vib);font-size:11px">da empresa</span>
+        </div>
+        <div class="list-scroll" id="treinosScroll"></div>
+      </div>
+
+      <!-- PANE: SIMULAR -->
+      <div class="pane" id="pane-simular">
+        <div class="sim-header">
+          <div class="sim-title">⚡ Simulação em Tempo Real</div>
+          <div class="sim-sub">Simule mudanças de status nas quadras para visualizar o comportamento do sistema de monitoramento.</div>
+          <button class="sim-btn" id="simBtn" onclick="toggleSim()">▶ Iniciar simulação</button>
+        </div>
+        <div class="sec" style="flex-shrink:0">Log de eventos</div>
+        <div class="sim-log" id="simLog">
+          <div class="sim-log-item" style="color:var(--text-muted);justify-content:center;font-size:12px">Nenhum evento ainda</div>
+        </div>
+      </div>
+
+      <!-- PANE: PERFIL -->
+      <div class="pane" id="pane-perfil">
+        <div class="perfil-header">
+          <div class="perfil-av">MA</div>
+          <div>
+            <div class="perfil-name">Marcos Alves</div>
+            <div class="perfil-sub">📍 Itapecerica da Serra</div>
+          </div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-cell"><div class="stat-num">12</div><div class="stat-lbl">Reservas</div></div>
+          <div class="stat-cell"><div class="stat-num">8</div><div class="stat-lbl">Treinos</div></div>
+          <div class="stat-cell"><div class="stat-num">3</div><div class="stat-lbl">Favoritos</div></div>
+        </div>
+        <div style="flex:1;overflow-y:auto">
+          <div class="menu-item" onclick="showToast('📅 Minhas reservas','#38BDF8')"><span class="menu-ico">📅</span>Minhas reservas<span class="menu-arr">›</span></div>
+          <div class="menu-item" onclick="showToast('❤️ Favoritos','#F4622A')"><span class="menu-ico">❤️</span>Quadras favoritas<span class="menu-arr">›</span></div>
+          <div class="menu-item" onclick="showToast('🏋️ Histórico','#2ECC71')"><span class="menu-ico">🏋️</span>Histórico de treinos<span class="menu-arr">›</span></div>
+          <div class="menu-item" onclick="showToast('🔔 Notificações','#38BDF8')"><span class="menu-ico">🔔</span>Notificações<span class="menu-arr">›</span></div>
+          <div class="menu-item" onclick="showToast('⚙️ Configurações','#9ca3af')"><span class="menu-ico">⚙️</span>Configurações<span class="menu-arr">›</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL OVERLAY -->
+<div class="detail-overlay" id="detailOverlay" onclick="handleDetailBg(event)">
+  <div class="detail-sheet" id="detailSheet">
+    <div class="ds-handle"></div>
+    <div class="ds-header">
+      <div class="ds-titles">
+        <div class="ds-name" id="dsName"></div>
+        <div class="ds-addr" id="dsAddr"></div>
+      </div>
+      <button class="ds-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="ds-photo">
+      <img id="dsImg" src="" alt=""/>
+      <div class="ds-overlay"></div>
+      <div class="ds-live" id="dsLive" style="display:none"><div class="live-dot"></div>AO VIVO</div>
+      <div class="ds-chips" id="dsChips"></div>
+      <div class="photo-dots" id="photoDots"></div>
+    </div>
+    <div class="ds-body" id="dsBody"></div>
+    <div class="ds-cta">
+      <button class="btn-res" id="btnRes" disabled>📅 Selecione um horário</button>
+      <button class="btn-tr" id="btnTr">⚽ Treinos</button>
+      <button class="btn-fav" id="btnFav">♡</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOOKING MODAL -->
+<div class="book-overlay" id="bookOverlay" onclick="handleBookBg(event)">
+  <div class="book-sheet">
+    <div class="book-handle"></div>
+    <div class="book-title">Confirmar Reserva</div>
+    <div class="book-sub">Quadra pública — uso gratuito</div>
+    <div class="book-summary">
+      <div class="b-ico" id="bIco">⚽</div>
+      <div class="b-info">
+        <strong id="bName">—</strong>
+        <span id="bDetails">—</span>
+      </div>
+    </div>
+    <div class="b-players-lbl">Número de jogadores</div>
+    <div class="b-players">
+      <button class="cnt-btn" onclick="changeCount(-1)">−</button>
+      <div class="cnt-num" id="cntNum">10</div>
+      <button class="cnt-btn" onclick="changeCount(1)">+</button>
+      <span class="cnt-lbl">jogadores</span>
+    </div>
+    <div class="b-price">
+      <div><div class="b-price-lbl">Total</div><div class="b-price-sub">quadra pública · gratuito</div></div>
+      <div class="b-price-val">R$ 0</div>
+    </div>
+    <button class="btn-confirm" onclick="confirmBooking()">✅ Confirmar Reserva</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"><div class="t-dot" id="tDot"></div><span id="tMsg"></span></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ═══════════════════════════════════
+// DATA
+// ═══════════════════════════════════
+const CAMPOS = [
+  {id:1,nome:"Quadra Central Municipal",coords:[-23.7160,-46.8490],
+   img:"https://images.pexels.com/photos/399187/pexels-photo-399187.jpeg?auto=compress&cs=tinysrgb&w=800",
+   endereco:"Rua das Palmeiras, 123 — Centro",bairro:"Centro",
+   modalidades:["futebol","futsal"],status:"livre",dist:0.4,icone:"⚽",
+   amenidades:["🚿 Vestiário","💡 Iluminação","🅿️ Estacionamento","🚰 Bebedouro"],
+   review:"Gramado sempre bem cuidado, ótima iluminação à noite!",
+   slots:[{h:"08:00",s:"uso"},{h:"09:00",s:"reservado"},{h:"10:00",s:"livre"},
+          {h:"11:00",s:"livre"},{h:"12:00",s:"uso"},{h:"13:00",s:"livre"},
+          {h:"14:00",s:"livre"},{h:"15:00",s:"reservado"},{h:"16:00",s:"livre"},
+          {h:"17:00",s:"uso"},{h:"18:00",s:"livre"},{h:"19:00",s:"livre"}],
+   treinos:[{nome:"Futebol Iniciante",dia:"Seg/Qua",h:"19:00",coach:"Coach Renan",vagas:4,ico:"⚽"},
+            {nome:"Pelada Aberta +18",dia:"Sex",h:"20:00",coach:"Livre",vagas:8,ico:"👥"}]},
+  {id:2,nome:"Campo Society Verde",coords:[-23.7185,-46.8515],
+   img:"https://images.pexels.com/photos/3991870/pexels-photo-3991870.jpeg?auto=compress&cs=tinysrgb&w=800",
+   endereco:"Av. Brasil, 456 — Jardim Verde",bairro:"Jardim Verde",
+   modalidades:["futebol","funcional"],status:"uso",dist:1.2,icone:"⚽",
+   amenidades:["💡 Iluminação","🅿️ Estacionamento"],
+   review:"Ótima localização, campo grande e bem mantido.",
+   slots:[{h:"08:00",s:"livre"},{h:"09:00",s:"livre"},{h:"10:00",s:"uso"},
+          {h:"11:00",s:"uso"},{h:"12:00",s:"livre"},{h:"13:00",s:"livre"},
+          {h:"14:00",s:"reservado"},{h:"15:00",s:"livre"},{h:"16:00",s:"livre"},
+          {h:"17:00",s:"uso"},{h:"18:00",s:"uso"},{h:"19:00",s:"livre"}],
+   treinos:[{nome:"Futebol Avançado",dia:"Ter/Qui/Sáb",h:"08:00",coach:"Coach Diego",vagas:1,ico:"⚽"},
+            {nome:"Funcional ao Ar Livre",dia:"Qui",h:"07:00",coach:"Prof. Lara",vagas:5,ico:"🤸"}]},
+  {id:3,nome:"Quadra Coberta do Parque",coords:[-23.7140,-46.8470],
+   img:"https://images.pexels.com/photos/1752757/pexels-photo-1752757.jpeg?auto=compress&cs=tinysrgb&w=800",
+   endereco:"Parque Municipal — Entrada Norte",bairro:"Parque",
+   modalidades:["volei","basquete","futsal"],status:"reservado",dist:2.8,icone:"🏐",
+   amenidades:["🚿 Vestiário","💡 Iluminação","🚰 Bebedouro","☕ Lanchonete"],
+   review:"Ótima para várias modalidades, muito frequentada no fim de semana.",
+   slots:[{h:"08:00",s:"reservado"},{h:"09:00",s:"reservado"},{h:"10:00",s:"livre"},
+          {h:"11:00",s:"livre"},{h:"12:00",s:"reservado"},{h:"13:00",s:"livre"},
+          {h:"14:00",s:"uso"},{h:"15:00",s:"reservado"},{h:"16:00",s:"livre"},
+          {h:"17:00",s:"livre"},{h:"18:00",s:"reservado"},{h:"19:00",s:"livre"}],
+   treinos:[{nome:"Vôlei Misto",dia:"Sáb",h:"09:00",coach:"Coach Helena",vagas:6,ico:"🏐"},
+            {nome:"Basquete 3x3",dia:"Dom",h:"10:00",coach:"Coach Bruno",vagas:0,ico:"🏀"}]},
+  {id:4,nome:"Arena Bairro Novo",coords:[-23.7210,-46.8535],
+   img:"https://images.pexels.com/photos/47730/the-ball-stadion-football-the-pitch-47730.jpeg?auto=compress&cs=tinysrgb&w=800",
+   endereco:"Rua Nova, 890 — Bairro Novo",bairro:"Bairro Novo",
+   modalidades:["futebol","futsal","funcional"],status:"treino",dist:3.1,icone:"🥅",
+   amenidades:["🚿 Vestiário","💡 Iluminação","🅿️ Estacionamento","🚰 Bebedouro"],
+   review:"Arena de qualidade profissional, treinos excelentes.",
+   slots:[{h:"08:00",s:"uso"},{h:"09:00",s:"uso"},{h:"10:00",s:"uso"},
+          {h:"11:00",s:"livre"},{h:"12:00",s:"livre"},{h:"13:00",s:"livre"},
+          {h:"14:00",s:"livre"},{h:"15:00",s:"reservado"},{h:"16:00",s:"livre"},
+          {h:"17:00",s:"livre"},{h:"18:00",s:"uso"},{h:"19:00",s:"livre"}],
+   treinos:[{nome:"Futebol Society",dia:"Ter/Qui/Sáb",h:"08:00",coach:"Coach Renan",vagas:3,ico:"⚽"},
+            {nome:"Goleiros Específico",dia:"Sex",h:"17:00",coach:"Coach Fábio",vagas:4,ico:"🧤"}]},
+  {id:5,nome:"Quadra de Vôlei de Praia",coords:[-23.7120,-46.8460],
+   img:"https://images.pexels.com/photos/1263426/pexels-photo-1263426.jpeg?auto=compress&cs=tinysrgb&w=800",
+   endereco:"Parque Aquático Municipal",bairro:"Parque",
+   modalidades:["volei","futevolei"],status:"livre",dist:3.5,icone:"🏐",
+   amenidades:["🚿 Duchas","🚰 Bebedouro","☀️ Ao ar livre"],
+   review:"Areia fina e bem cuidada, ambiente muito agradável!",
+   slots:[{h:"08:00",s:"livre"},{h:"09:00",s:"livre"},{h:"10:00",s:"livre"},
+          {h:"11:00",s:"reservado"},{h:"12:00",s:"livre"},{h:"13:00",s:"livre"},
+          {h:"14:00",s:"livre"},{h:"15:00",s:"uso"},{h:"16:00",s:"livre"},
+          {h:"17:00",s:"livre"},{h:"18:00",s:"reservado"},{h:"19:00",s:"livre"}],
+   treinos:[{nome:"Vôlei de Praia Aberto",dia:"Sáb/Dom",h:"09:00",coach:"Livre",vagas:12,ico:"🏐"},
+            {nome:"Futevôlei Iniciante",dia:"Dom",h:"10:00",coach:"Coach Ana",vagas:5,ico:"⚽"}]},
+  {id:6,nome:"Arena Padel Norte",coords:[-23.7095,-46.8500],
+   img:"https://images.pexels.com/photos/6295855/pexels-photo-6295855.jpeg?auto=compress&cs=tinysrgb&w=800",
+   endereco:"Rua das Flores, 450 — Bairro Norte",bairro:"Bairro Norte",
+   modalidades:["padel","tenis"],status:"uso",dist:4.2,icone:"🏓",
+   amenidades:["🚿 Vestiário","💡 Iluminação","🅿️ Estacionamento","☕ Café"],
+   review:"Arena incrível, quadras cobertas de alta qualidade!",
+   slots:[{h:"08:00",s:"uso"},{h:"09:00",s:"reservado"},{h:"10:00",s:"uso"},
+          {h:"11:00",s:"reservado"},{h:"12:00",s:"livre"},{h:"13:00",s:"livre"},
+          {h:"14:00",s:"livre"},{h:"15:00",s:"reservado"},{h:"16:00",s:"uso"},
+          {h:"17:00",s:"livre"},{h:"18:00",s:"livre"},{h:"19:00",s:"reservado"}],
+   treinos:[{nome:"Padel Iniciante",dia:"Seg/Qua",h:"19:00",coach:"Prof. Carla",vagas:6,ico:"🏓"},
+            {nome:"Padel Avançado",dia:"Ter/Qui",h:"20:00",coach:"Coach Renato",vagas:2,ico:"🏆"}]}
+];
+
+// ═══════════════════════════════════
+// STATE
+// ═══════════════════════════════════
+let map, userMarker;
+let leafMarkers = {};
+let selectedCampo = null, selectedSlot = null;
+let playerCount = 10, favs = new Set();
+let simInterval = null, simRunning = false;
+const BASE = [-23.7160, -46.8490];
+
+// ═══════════════════════════════════
+// MAP
+// ═══════════════════════════════════
+function initMap(){
+  map = L.map('map',{center:BASE,zoom:16,zoomControl:true,attributionControl:false});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+  const uIcon = L.divIcon({className:'',html:`<div class="user-mk"></div>`,iconSize:[14,14],iconAnchor:[7,7]});
+  userMarker = L.marker(BASE,{icon:uIcon,zIndexOffset:1000}).addTo(map);
+  CAMPOS.forEach(addLeafMarker);
+}
+
+function mkCls(s){return s==='uso'?'mk-uso':s==='reservado'?'mk-reservado':s==='treino'?'mk-treino':'mk-livre';}
+
+function addLeafMarker(c){
+  const cls = mkCls(c.status);
+  const short = c.nome.split(' ').slice(0,2).join(' ');
+  const html = `<div class="mk-wrap"><div class="mk-pin ${cls}" ><div class="mk-dot"></div>${c.icone} ${short}</div><div class="mk-arr ${cls}"></div></div>`;
+  const icon = L.divIcon({className:'',html,iconSize:[1,1],iconAnchor:[65,46]});
+  const mk = L.marker(c.coords,{icon,zIndexOffset:100}).addTo(map);
+  mk.on('click',()=>openDetail(c.id));
+  leafMarkers[c.id]=mk;
+}
+
+function refreshMarker(c){
+  if(leafMarkers[c.id]) map.removeLayer(leafMarkers[c.id]);
+  addLeafMarker(c);
+}
+
+document.getElementById('btnLoc').onclick=()=>{
+  if(!navigator.geolocation){showToast('❌ Geolocalização não suportada','#F4622A');return;}
+  navigator.geolocation.getCurrentPosition(p=>{
+    const ll=[p.coords.latitude,p.coords.longitude];
+    userMarker.setLatLng(ll);map.setView(ll,16);
+    showToast('📍 Localização atualizada!','#2ECC71');
+  },()=>showToast('📍 Usando localização padrão','#F5A623'));
+};
+
+// ═══════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════
+function navClick(btn, tab){
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(tab==='map'){closePanel();return;}
+  openPanel(tab);
+}
+
+function openPanel(tab){
+  const titles={explorar:'🔍 Explorar Quadras',treinos:'🏋️ Treinos',simular:'⚡ Simulação',perfil:'👤 Meu Perfil'};
+  document.getElementById('panelTitle').textContent = titles[tab]||tab;
+
+  // tabs visibility
+  const showTabs = tab==='explorar'||tab==='treinos';
+  document.getElementById('panelTabs').style.display = showTabs?'flex':'none';
+
+  // activate pane
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'));
+  const pane = document.getElementById('pane-'+tab);
+  if(pane) pane.classList.add('active');
+
+  // sync panel tabs
+  if(showTabs){
+    document.querySelectorAll('.ptab').forEach(t=>{
+      t.classList.toggle('active', t.textContent.toLowerCase().includes(tab==='explorar'?'quadra':'treino'));
+    });
+  }
+
+  if(tab==='explorar') renderList();
+  if(tab==='treinos') renderTreinos();
+
+  document.getElementById('panelOverlay').classList.add('open');
+}
+
+function closePanel(){
+  document.getElementById('panelOverlay').classList.remove('open');
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  document.querySelector('.nav-item[data-tab="map"]').classList.add('active');
+}
+
+function handlePanelBg(e){
+  if(e.target===document.getElementById('panelOverlay')) closePanel();
+}
+
+function switchPTab(btn, pane){
+  document.querySelectorAll('.ptab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'));
+  document.getElementById('pane-'+pane).classList.add('active');
+  if(pane==='explorar') renderList();
+  if(pane==='treinos') renderTreinos();
+}
+
+// ═══════════════════════════════════
+// LIST
+// ═══════════════════════════════════
+function tagCls(s){return s==='livre'?'tag-livre':s==='uso'?'tag-uso':s==='reservado'?'tag-reservado':'tag-treino';}
+function tagTxt(s){return s==='livre'?'✅ Livre':s==='uso'?'🔴 Em uso':s==='reservado'?'🟡 Reservado':'🔵 Treino';}
+
+function getFiltered(){
+  const q=(document.getElementById('sideSearch').value||'').toLowerCase();
+  const mod=document.getElementById('selModal').value;
+  const disp=document.getElementById('selDisp').value;
+  const r=parseFloat(document.querySelector('.chip-r.active').dataset.r||'10');
+  return CAMPOS.filter(c=>{
+    if(q&&!c.nome.toLowerCase().includes(q)&&!c.bairro.toLowerCase().includes(q)) return false;
+    if(mod&&!c.modalidades.includes(mod)) return false;
+    if(disp&&c.status!==disp) return false;
+    if(c.dist>r) return false;
+    return true;
+  }).sort((a,b)=>a.dist-b.dist);
+}
+
+function renderList(){
+  const list=getFiltered();
+  document.getElementById('countLbl').textContent=list.length;
+  const el=document.getElementById('listScroll');
+  if(!list.length){el.innerHTML=`<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">Nenhuma quadra encontrada.<br>Tente ampliar o raio.</div>`;return;}
+  el.innerHTML='';
+  list.forEach(c=>{
+    const d=document.createElement('div');
+    d.className='field-card'+(selectedCampo?.id===c.id?' sel':'');
+    d.id=`card-${c.id}`;
+    d.innerHTML=`
+      <div class="f-thumb" style="background-image:url(${c.img})">
+        <div class="f-badge ${tagCls(c.status)}">${tagTxt(c.status)}</div>
+      </div>
+      <div class="f-info">
+        <div class="f-name">${c.nome}</div>
+        <div class="f-addr">📍 ${c.bairro}</div>
+        <div class="f-tags">${c.modalidades.map(m=>`<span class="tag">${m}</span>`).join('')}</div>
+      </div>
+      <div class="f-dist">${c.dist} km</div>`;
+    d.onclick=()=>{closePanel();openDetail(c.id);};
+    el.appendChild(d);
+  });
+}
+
+function renderTreinos(){
+  const all=CAMPOS.flatMap(c=>c.treinos.map(t=>({...t,campo:c.nome,campoId:c.id})));
+  const el=document.getElementById('treinosScroll');
+  el.innerHTML='';
+  all.forEach(t=>{
+    const vcls=t.vagas===0?'vfull':t.vagas<=2?'vlow':'vok';
+    const vtxt=t.vagas===0?'Lotado':`${t.vagas} vagas`;
+    const d=document.createElement('div');
+    d.className='training-card';
+    d.innerHTML=`
+      <div class="t-ico">${t.ico}</div>
+      <div class="t-info">
+        <div class="t-name">${t.nome}</div>
+        <div class="t-meta">⏰ ${t.dia} ${t.h} · 👤 ${t.coach}</div>
+        <div class="t-meta" style="margin-top:2px">📍 ${t.campo}</div>
+      </div>
+      <div class="t-vagas ${vcls}">${vtxt}</div>`;
+    d.onclick=()=>{
+      if(t.vagas===0){showToast('❌ Treino lotado','#F4622A');return;}
+      showToast(`✅ Inscrito: ${t.nome}`,'#2ECC71');
+    };
+    el.appendChild(d);
+  });
+}
+
+// filters
+document.querySelectorAll('.chip-r').forEach(b=>{
+  b.onclick=()=>{document.querySelectorAll('.chip-r').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderList();};
+});
+document.getElementById('selModal').onchange=renderList;
+document.getElementById('selDisp').onchange=renderList;
+document.getElementById('sideSearch').addEventListener('input',renderList);
+
+// floating chips
+document.getElementById('chipsFloat').addEventListener('click',e=>{
+  const ch=e.target.closest('.fchip');if(!ch)return;
+  document.querySelectorAll('.fchip').forEach(c=>c.classList.remove('active'));
+  ch.classList.add('active');
+  const f=ch.dataset.f;
+  CAMPOS.forEach(c=>{
+    const ok=f==='all'||(f==='livre'&&c.status==='livre')||c.modalidades.includes(f);
+    if(leafMarkers[c.id]) leafMarkers[c.id].setOpacity(ok?1:.2);
+  });
+});
+
+// floating search
+document.getElementById('btnSearch').onclick=()=>{
+  const q=document.getElementById('searchFloat').value.toLowerCase();
+  CAMPOS.forEach(c=>{
+    const ok=!q||c.nome.toLowerCase().includes(q)||c.bairro.toLowerCase().includes(q);
+    if(leafMarkers[c.id]) leafMarkers[c.id].setOpacity(ok?1:.2);
+  });
+  if(q) showToast(`🔍 Filtrando por "${q}"`,'#38BDF8');
+};
+
+// ═══════════════════════════════════
+// DETAIL
+// ═══════════════════════════════════
+function openDetail(id){
+  const c=CAMPOS.find(x=>x.id===id);if(!c)return;
+  selectedCampo=c;selectedSlot=null;
+  map.setView(c.coords,17,{animate:true});
+
+  document.getElementById('dsName').textContent=c.nome;
+  document.getElementById('dsAddr').textContent=`📍 ${c.endereco} · ${c.dist} km`;
+  document.getElementById('dsImg').src=c.img;
+  document.getElementById('dsLive').style.display=c.status==='uso'?'flex':'none';
+
+  document.getElementById('dsChips').innerHTML=
+    `<span class="ds-chip">${c.icone} ${c.modalidades[0]}</span>
+     <span class="ds-chip">${c.dist} km</span>
+     <span class="ds-chip ${tagCls(c.status)}" style="border:none">${tagTxt(c.status)}</span>`;
+
+  document.getElementById('photoDots').innerHTML=
+    [0,1,2].map((i)=>`<div class="pdot${i===0?' active':''}" onclick="cycleDot(${i})"></div>`).join('');
+
+  const livres=c.slots.filter(s=>s.s==='livre').length;
+  const statColor=c.status==='livre'?'#2ECC71':c.status==='uso'?'#F4622A':c.status==='treino'?'#38BDF8':'#F5A623';
+
+  document.getElementById('dsBody').innerHTML=`
+    <div class="info-grid">
+      <div class="info-cell"><div class="info-lbl">Status agora</div><div class="info-val" style="color:${statColor}">${tagTxt(c.status)}</div></div>
+      <div class="info-cell"><div class="info-lbl">Horários livres</div><div class="info-val">${livres} / ${c.slots.length}</div></div>
+      <div class="info-cell"><div class="info-lbl">Distância</div><div class="info-val">${c.dist} km</div></div>
+      <div class="info-cell"><div class="info-lbl">Modalidades</div><div class="info-val">${c.modalidades.length} esportes</div></div>
+    </div>
+
+    <div>
+      <div class="sec">Horários de hoje</div>
+      <div class="schedule-grid" id="slotsGrid">
+        ${c.slots.map((s,i)=>`
+          <div class="slot ${s.s}" data-i="${i}" onclick="selectSlot(${i})">
+            <div class="slot-t">${s.h}</div>
+            <div class="slot-l">${s.s==='livre'?'livre':s.s==='uso'?'em uso':'reservado'}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="sec">Treinos da empresa</div>
+      ${c.treinos.map(t=>{
+        const vc=t.vagas===0?'vfull':t.vagas<=2?'vlow':'vok';
+        return`<div class="tr-item" onclick="showToast('✅ Inscrito: ${t.nome}','#2ECC71')">
+          <div class="tr-ico">${t.ico}</div>
+          <div><div class="tr-name">${t.nome}</div><div class="tr-meta">⏰ ${t.dia} ${t.h} · 👤 ${t.coach}</div></div>
+          <div class="tr-v ${vc}">${t.vagas===0?'Lotado':t.vagas+' vagas'}</div>
+        </div>`;}).join('')}
+    </div>
+
+    <div>
+      <div class="sec">Modalidades</div>
+      <div class="mod-grid">
+        ${[['⚽','Futebol'],['🏀','Basquete'],['🎾','Tênis'],['🏐','Vôlei'],['🏓','Padel'],['🤸','Funcional']].map(([ico,lbl])=>`
+          <button class="mod-btn${c.modalidades.includes(lbl.toLowerCase())?' on':''}" onclick="showToast('${ico} ${lbl}','#38BDF8')">
+            <span class="mod-ico">${ico}</span>${lbl}</button>`).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="sec">Comodidades</div>
+      <div class="amen-row">${c.amenidades.map(a=>`<div class="amen">${a}</div>`).join('')}</div>
+    </div>
+
+    <div class="review-box">"${c.review}"<div class="review-author">★★★★★</div></div>
+  `;
+
+  const btnR=document.getElementById('btnRes');
+  btnR.disabled=true;btnR.textContent='📅 Selecione um horário';
+  document.getElementById('btnFav').className='btn-fav'+(favs.has(id)?' on':'');
+
+  document.getElementById('detailOverlay').classList.add('open');
+}
+
+function selectSlot(i){
+  if(!selectedCampo)return;
+  const s=selectedCampo.slots[i];
+  if(s.s!=='livre')return;
+  selectedSlot=s;
+  document.querySelectorAll('.slot').forEach(el=>el.classList.remove('sel'));
+  document.querySelector(`.slot[data-i="${i}"]`)?.classList.add('sel');
+  const btn=document.getElementById('btnRes');
+  btn.disabled=false;btn.textContent=`📅 Reservar ${s.h}`;
+}
+
+function closeDetail(){
+  document.getElementById('detailOverlay').classList.remove('open');
+  selectedCampo=null;selectedSlot=null;
+}
+function handleDetailBg(e){if(e.target===document.getElementById('detailOverlay'))closeDetail();}
+function cycleDot(i){document.querySelectorAll('.pdot').forEach((d,j)=>d.classList.toggle('active',j===i));}
+
+document.getElementById('btnRes').onclick=()=>{
+  if(!selectedCampo||!selectedSlot)return;
+  document.getElementById('bIco').textContent=selectedCampo.icone;
+  document.getElementById('bName').textContent=selectedCampo.nome;
+  document.getElementById('bDetails').textContent=`Hoje · ${selectedSlot.h}–${nh(selectedSlot.h)}`;
+  playerCount=['tenis','padel'].some(m=>selectedCampo.modalidades.includes(m))?4:10;
+  document.getElementById('cntNum').textContent=playerCount;
+  document.getElementById('bookOverlay').classList.add('open');
+};
+document.getElementById('btnTr').onclick=()=>{
+  if(selectedCampo){closeDetail();openPanel('treinos');}
+};
+document.getElementById('btnFav').onclick=()=>{
+  if(!selectedCampo)return;
+  favs.has(selectedCampo.id)?favs.delete(selectedCampo.id):favs.add(selectedCampo.id);
+  document.getElementById('btnFav').className='btn-fav'+(favs.has(selectedCampo.id)?' on':'');
+  if(favs.has(selectedCampo.id))showToast('❤️ Salvo nos favoritos','#F4622A');
+};
+
+function nh(h){const[hr]=h.split(':');return`${String(+hr+1).padStart(2,'0')}:00`;}
+
+// ═══════════════════════════════════
+// BOOKING
+// ═══════════════════════════════════
+function changeCount(d){playerCount=Math.max(1,Math.min(22,playerCount+d));document.getElementById('cntNum').textContent=playerCount;}
+function confirmBooking(){
+  document.getElementById('bookOverlay').classList.remove('open');
+  closeDetail();showToast('✅ Reserva confirmada!','#2ECC71');
+}
+function handleBookBg(e){if(e.target===document.getElementById('bookOverlay'))document.getElementById('bookOverlay').classList.remove('open');}
+
+// ═══════════════════════════════════
+// SIMULATION
+// ═══════════════════════════════════
+const STATUSES=['livre','uso','reservado','treino'];
+function toggleSim(){
+  simRunning=!simRunning;
+  const btn=document.getElementById('simBtn');
+  if(simRunning){
+    btn.textContent='⏹ Parar simulação';btn.className='sim-btn running';
+    showToast('⚡ Simulação iniciada','#F5A623');
+    simInterval=setInterval(()=>{
+      const c=CAMPOS[Math.floor(Math.random()*CAMPOS.length)];
+      const prev=c.status;
+      c.status=STATUSES[Math.floor(Math.random()*STATUSES.length)];
+      refreshMarker(c);
+      if(selectedCampo?.id===c.id) openDetail(c.id);
+      logSim(c,prev);
+    },2500);
+  } else {
+    clearInterval(simInterval);simInterval=null;
+    btn.textContent='▶ Iniciar simulação';btn.className='sim-btn';
+    showToast('⏹ Simulação pausada','#9ca3af');
+  }
+}
+
+function logSim(c,prev){
+  const log=document.getElementById('simLog');
+  const dots={livre:'#2ECC71',uso:'#F4622A',reservado:'#F5A623',treino:'#38BDF8'};
+  const item=document.createElement('div');item.className='sim-log-item';
+  const now=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  item.innerHTML=`<div class="sim-log-dot" style="background:${dots[c.status]||'#9ca3af'}"></div>
+    <span>${c.nome.split(' ').slice(0,2).join(' ')} <span style="color:var(--text-muted)">${prev}</span> → <span style="color:${dots[c.status]}">${c.status}</span></span>
+    <div class="sim-ts">${now}</div>`;
+  // remove empty state
+  const empty=log.querySelector('[style*="justify-content:center"]');
+  if(empty) log.removeChild(empty);
+  log.insertBefore(item,log.firstChild);
+  if(log.children.length>20) log.removeChild(log.lastChild);
+}
+
+// ═══════════════════════════════════
+// TOAST
+// ═══════════════════════════════════
+let tTimer;
+function showToast(msg,color='#2ECC71'){
+  document.getElementById('tMsg').textContent=msg;
+  document.getElementById('tDot').style.background=color;
+  const t=document.getElementById('toast');t.classList.add('show');
+  clearTimeout(tTimer);tTimer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+document.getElementById('btnNotif').onclick=()=>showToast('🔔 Sem novas notificações','#38BDF8');
+document.getElementById('btnAvatar').onclick=()=>{navClick(document.querySelector('.nav-item[data-tab="perfil"]'),'perfil');};
+
+// ═══════════════════════════════════
+// INIT
+// ═══════════════════════════════════
+initMap();
+setTimeout(()=>showToast('📍 6 quadras encontradas perto de você','#2ECC71'),700);
+setTimeout(()=>openDetail(1),1300);
+</script>
+</body>
+</html>
